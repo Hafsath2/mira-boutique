@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import Image from "next/image";
-import Link from "next/link";
+
 import { requireAdmin } from "@/lib/session";
 import { logout } from "@/app/admin/actions";
-
+import AdminNav from "@/components/admin/AdminNav";
 export default function PanelLayout({
   children,
 }: {
@@ -29,19 +29,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
           height={220}
           className="mb-4 h-16 w-auto self-start"
         />
-        <nav className="flex flex-col gap-1">
-          <Link
-            href="/admin"
-            className="rounded-lg bg-[#D6006F] px-3 py-3 font-medium"
-          >
-            Tableau de bord
-          </Link>
-          {["Produits", "Commandes", "Échéances", "Livraison"].map((label) => (
-            <span key={label} className="px-3 py-3 opacity-50">
-              {label} (bientôt)
-            </span>
-          ))}
-        </nav>
+        <AdminNav />
         <div className="mt-auto flex flex-col gap-2 pt-6 text-sm">
           <span className="break-all">{admin.email}</span>
           <form action={logout}>

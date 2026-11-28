@@ -90,6 +90,8 @@ model Variant {
   color     String?
   stock     Int         @default(0)
   items     OrderItem[]
+    colorId  String?
+  colorRef Color?  @relation(fields: [colorId], references: [id])
 }
 
 model Order {
@@ -160,4 +162,12 @@ model ShippingZone {
   active    Boolean      @default(true)
 
   @@unique([country, area])
+}
+
+model Color {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  hex      String
+  active   Boolean   @default(true)
+  variants Variant[]
 }
