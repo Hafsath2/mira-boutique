@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/session";
 import { prisma } from "@/src/lib/prisma";
 import { formatPrice } from "@/lib/site";
+import ProductRowActions from "@/components/admin/ProductRowActions";
 
 export const metadata = { title: "Produits" };
 
@@ -29,7 +30,7 @@ export default async function ProductsPage() {
         <p>Aucun produit pour le moment. Ajoutez le premier !</p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-[#EAD3DF] bg-white">
-          <table className="w-full min-w-[640px] text-left">
+          <table className="w-full min-w-[820px] text-left">
             <thead>
               <tr className="border-b-2 border-[#111111]">
                 <th scope="col" className="p-3">
@@ -75,13 +76,12 @@ export default async function ProductsPage() {
                         {p.active ? "Actif" : "Masqué"}
                       </span>
                     </td>
-                    <td className="p-3 text-right">
-                      <Link
-                        href={`/admin/produits/${p.id}`}
-                        className="font-semibold underline"
-                      >
-                        Modifier
-                      </Link>
+                    <td className="p-3">
+                      <ProductRowActions
+                        id={p.id}
+                        name={p.name}
+                        active={p.active}
+                      />
                     </td>
                   </tr>
                 );

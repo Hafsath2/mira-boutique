@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { updateTag } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { requireAdmin } from "@/lib/session";
 import { slugify } from "@/lib/slug";
@@ -77,4 +77,56 @@ export async function createProduct(
 
   updateTag("catalog");
   redirect("/admin/produits");
+}
+
+export type RowActionResult = { error: string | null };
+
+export async function deleteProduct(
+  productId: string,
+): Promise<RowActionResult> {
+  await requireAdmin();
+  if (!productId) return { error: "Produit introuvable." };
+
+  const ordered = await prisma.orderItem.count({
+    where: { variant: { productId } },
+  });
+  if (ordered > 0) {
+    return {
+      error:
+        "Ce produit a déjà été commandé : le supprimer casserait l’historique. Masquez-le plutôt.",
+    };
+  }
+
+  try {
+    await prisma.product.delete({ where: { id: productId } });
+  } catch {
+    return {
+      error: "Suppression impossible. Le produit n’existe peut-être plus.",
+    };
+  }
+
+  updateTag("catalog");
+  revalidatePath("/admin/produits");
+  return { error: null };
+}
+
+export async function setProductActive(
+  productId: string,
+  active: boolean,
+): Promise<RowActionResult> {
+  await requireAdmin();
+  if (!productId) return { error: "Produit introuvable." };
+
+  try {
+    await prisma.product.update({
+      where: { id: productId },
+      data: { active },
+    });
+  } catch {
+    return { error: "Modification impossible." };
+  }
+
+  updateTag("catalog");
+  revalidatePath("/admin/produits");
+  return { error: null };
 }
