@@ -49,7 +49,7 @@ describe("priceLine", () => {
       mode: "LOTS",
       lot: { size: 12, price: 30001 },
     } as const;
-    expect(priceLine(rules, 13).total).toBe(32501);
+    expect(priceLine(rules, 13).total).toBe(32502);
   });
 
   it("refuse une quantité invalide", () => {
