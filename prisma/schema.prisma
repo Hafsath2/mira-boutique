@@ -39,6 +39,17 @@ enum InstallmentStatus {
   LATE
 }
 
+enum PricingMode {
+  NONE
+  TIERS
+  LOTS
+}
+
+enum LotColorMode {
+  FREE
+  FIXED
+}
+
 model User {
   id           String  @id @default(cuid())
   name         String
@@ -60,18 +71,24 @@ model Category {
 }
 
 model Product {
-  id          String         @id @default(cuid())
-  name        String
-  slug        String         @unique
-  description String         @db.Text
-  price       Int
-  weightGrams Int?
-  active      Boolean        @default(true)
-  categoryId  String
-  category    Category       @relation(fields: [categoryId], references: [id])
-  images      ProductImage[]
-  variants    Variant[]
-  createdAt   DateTime       @default(now())
+  id            String              @id @default(cuid())
+  name          String
+  slug          String              @unique
+  description   String              @db.Text
+  price         Int
+  weightGrams   Int?
+  pricingMode   PricingMode         @default(NONE)
+  lotSize       Int?
+  lotPrice      Int?
+  lotColorMode  LotColorMode        @default(FREE)
+  tiers         PriceTier[]
+  lotAssortment LotAssortmentItem[]
+  active        Boolean             @default(true)
+  categoryId    String
+  category      Category            @relation(fields: [categoryId], references: [id])
+  images        ProductImage[]
+  variants      Variant[]
+  createdAt     DateTime            @default(now())
 }
 
 model ProductImage {
@@ -90,24 +107,45 @@ model Variant {
   color     String?
   stock     Int         @default(0)
   items     OrderItem[]
-    colorId  String?
-  colorRef Color?  @relation(fields: [colorId], references: [id])
+  colorId   String?
+  colorRef  Color?      @relation(fields: [colorId], references: [id])
+}
+
+model PriceTier {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  minQty    Int
+  unitPrice Int
+
+  @@unique([productId, minQty])
+}
+
+model LotAssortmentItem {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  colorId   String
+  color     Color   @relation(fields: [colorId], references: [id])
+  quantity  Int
+
+  @@unique([productId, colorId])
 }
 
 model Order {
-  id          String      @id @default(cuid())
-  userId      String
-  user        User        @relation(fields: [userId], references: [id])
-  items       OrderItem[]
-  status      OrderStatus @default(PENDING)
-  paymentMode PaymentMode @default(FULL)
-  plan        PaymentPlan?
-  currency    String
-  subtotal    Int
-  shippingFee Int         @default(0)
-  shippingConfirmed Boolean @default(false)
-  total       Int
-  createdAt   DateTime    @default(now())
+  id                String       @id @default(cuid())
+  userId            String
+  user              User         @relation(fields: [userId], references: [id])
+  items             OrderItem[]
+  status            OrderStatus  @default(PENDING)
+  paymentMode       PaymentMode  @default(FULL)
+  plan              PaymentPlan?
+  currency          String
+  subtotal          Int
+  shippingFee       Int          @default(0)
+  shippingConfirmed Boolean      @default(false)
+  total             Int
+  createdAt         DateTime     @default(now())
 }
 
 model OrderItem {
@@ -165,9 +203,10 @@ model ShippingZone {
 }
 
 model Color {
-  id       String    @id @default(cuid())
-  name     String    @unique
+  id       String              @id @default(cuid())
+  name     String              @unique
   hex      String
-  active   Boolean   @default(true)
+  active   Boolean             @default(true)
   variants Variant[]
+  lotItems LotAssortmentItem[]
 }
