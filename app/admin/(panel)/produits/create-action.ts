@@ -77,5 +77,5 @@ export async function createProductWithPricing(
   });
 
   updateTag("catalog");
-  redirect("/admin/produits");
+  return { error: null };
 }
