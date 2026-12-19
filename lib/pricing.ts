@@ -32,11 +32,11 @@ export function priceLine(rules: PricingRules, qty: number): LinePrice {
   }
 
   if (rules.mode === "LOTS" && rules.lot && qty >= rules.lot.size) {
-    // Toutes les pièces au prix du lot, total arrondi à l'unité supérieure.
-    const total = Math.ceil((qty * rules.lot.price) / rules.lot.size);
+    // Prix d'une pièce = prix du lot ÷ taille du lot, arrondi à l'unité supérieure.
+    const unitPrice = Math.ceil(rules.lot.price / rules.lot.size);
     return {
-      unitPrice: Math.ceil(total / qty),
-      total,
+      unitPrice,
+      total: unitPrice * qty,
       label: `Prix de lot (${rules.lot.size} pièces)`,
     };
   }

@@ -43,13 +43,14 @@ describe("priceLine", () => {
     expect(priceLine(rules, 11).total).toBe(33000);
   });
 
-  it("lots : arrondit le total à l'unité supérieure", () => {
+  it("lots : arrondit le prix de la pièce à l'unité supérieure", () => {
     const rules = {
       retailPrice: 3000,
       mode: "LOTS",
       lot: { size: 12, price: 30001 },
     } as const;
-    expect(priceLine(rules, 13).total).toBe(32502);
+    expect(priceLine(rules, 13).unitPrice).toBe(2501);
+    expect(priceLine(rules, 13).total).toBe(32513);
   });
 
   it("refuse une quantité invalide", () => {
