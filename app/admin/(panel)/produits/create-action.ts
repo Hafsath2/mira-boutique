@@ -8,18 +8,14 @@ import { parseProductInput } from "@/lib/product-input";
 
 export type CreateResult = { error: string | null };
 
-export async function createProductWithPricing(
-  input: unknown,
-): Promise<CreateResult> {
+export async function createProductWithPricing(input: unknown): Promise<CreateResult> {
   await requireAdmin();
 
   const parsed = parseProductInput(input);
   if (!parsed.ok) return { error: parsed.error };
   const p = parsed.value;
 
-  const category = await prisma.category.findUnique({
-    where: { id: p.categoryId },
-  });
+  const category = await prisma.category.findUnique({ where: { id: p.categoryId } });
   if (!category) return { error: "Catégorie introuvable." };
 
   const palette = await prisma.color.findMany({
@@ -31,8 +27,7 @@ export async function createProductWithPricing(
   const colorName = new Map(palette.map((c) => [c.id, c.name]));
 
   const base = slugify(p.name);
-  if (!base)
-    return { error: "Le nom doit contenir des lettres ou des chiffres." };
+  if (!base) return { error: "Le nom doit contenir des lettres ou des chiffres." };
   let slug = base;
   let n = 2;
   while (await prisma.product.findUnique({ where: { slug } })) {
@@ -53,6 +48,7 @@ export async function createProductWithPricing(
       lotSize: p.lot?.size ?? null,
       lotPrice: p.lot?.price ?? null,
       lotColorMode: p.lot?.colorMode ?? "FREE",
+      images: { create: p.images.map((url, position) => ({ url, position })) },
       variants: {
         create: p.colors.map((c) => ({
           colorId: c.colorId,
@@ -60,17 +56,9 @@ export async function createProductWithPricing(
           stock: c.stock,
         })),
       },
-      tiers: {
-        create: p.tiers.map((t) => ({
-          minQty: t.minQty,
-          unitPrice: t.unitPrice,
-        })),
-      },
+      tiers: { create: p.tiers.map((t) => ({ minQty: t.minQty, unitPrice: t.unitPrice })) },
       lotAssortment: {
-        create: (p.lot?.assortment ?? []).map((a) => ({
-          colorId: a.colorId,
-          quantity: a.quantity,
-        })),
+        create: (p.lot?.assortment ?? []).map((a) => ({ colorId: a.colorId, quantity: a.quantity })),
       },
     },
   });

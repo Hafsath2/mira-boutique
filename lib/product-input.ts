@@ -1,4 +1,7 @@
 import { validateTiers } from "./pricing";
+import { isProductImageUrl } from "./image-type";
+
+export const MAX_IMAGES = 8;
 
 export type ProductInput = {
   name: string;
@@ -7,6 +10,7 @@ export type ProductInput = {
   retailPrice: number;
   weightGrams: number | null;
   active: boolean;
+  images: string[];
   colors: { colorId: string; stock: number }[];
   pricingMode: "NONE" | "TIERS" | "LOTS";
   tiers: { minQty: number; unitPrice: number }[];
@@ -18,18 +22,14 @@ export type ProductInput = {
   };
 };
 
-export type ParseResult =
-  | { ok: true; value: ProductInput }
-  | { ok: false; error: string };
+export type ParseResult = { ok: true; value: ProductInput } | { ok: false; error: string };
 
 const fail = (error: string): ParseResult => ({ ok: false, error });
-const isInt = (v: unknown): v is number =>
-  typeof v === "number" && Number.isInteger(v);
+const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
 const isStr = (v: unknown): v is string => typeof v === "string";
 
 export function parseProductInput(raw: unknown): ParseResult {
-  if (typeof raw !== "object" || raw === null)
-    return fail("Formulaire invalide.");
+  if (typeof raw !== "object" || raw === null) return fail("Formulaire invalide.");
   const r = raw as Record<string, unknown>;
 
   const rawName = r.name;
@@ -44,8 +44,7 @@ export function parseProductInput(raw: unknown): ParseResult {
 
   const rawDescription = r.description;
   const description = isStr(rawDescription) ? rawDescription.trim() : "";
-  if (description.length < 10)
-    return fail("Ajoutez une description d’au moins 10 caractères.");
+  if (description.length < 10) return fail("Ajoutez une description d’au moins 10 caractères.");
 
   const retailPrice = r.retailPrice;
   if (!isInt(retailPrice) || retailPrice < 100) {
@@ -63,6 +62,19 @@ export function parseProductInput(raw: unknown): ParseResult {
 
   const active = r.active === true;
 
+  // Photos : seulement des adresses produites par notre propre stockage.
+  const rawImages = r.images ?? [];
+  if (!Array.isArray(rawImages) || rawImages.length > MAX_IMAGES) {
+    return fail(`Maximum ${MAX_IMAGES} photos par produit.`);
+  }
+  const images: string[] = [];
+  for (const u of rawImages) {
+    if (!isStr(u) || !isProductImageUrl(u)) {
+      return fail("Une photo n’est pas valide. Retirez-la puis renvoyez-la.");
+    }
+    images.push(u);
+  }
+
   // Couleurs et stock par couleur
   const rawColors = r.colors;
   if (!Array.isArray(rawColors) || rawColors.length === 0) {
@@ -75,9 +87,7 @@ export function parseProductInput(raw: unknown): ParseResult {
     const stock = item.stock;
     if (!isStr(colorId) || !colorId) return fail("Couleur invalide.");
     if (!isInt(stock) || stock < 0) {
-      return fail(
-        "Le stock de chaque couleur doit être un nombre entier (0 ou plus).",
-      );
+      return fail("Le stock de chaque couleur doit être un nombre entier (0 ou plus).");
     }
     colors.push({ colorId, stock });
   }
@@ -94,16 +104,13 @@ export function parseProductInput(raw: unknown): ParseResult {
   const tiers: ProductInput["tiers"] = [];
   if (mode === "TIERS") {
     const rawTiers = r.tiers;
-    if (!Array.isArray(rawTiers) || rawTiers.length === 0)
-      return fail("Ajoutez au moins un palier.");
+    if (!Array.isArray(rawTiers) || rawTiers.length === 0) return fail("Ajoutez au moins un palier.");
     for (const t of rawTiers) {
       const item = (t ?? {}) as Record<string, unknown>;
       const minQty = item.minQty;
       const unitPrice = item.unitPrice;
       if (!isInt(minQty) || !isInt(unitPrice)) {
-        return fail(
-          "Chaque palier doit avoir une quantité et un prix (nombres entiers).",
-        );
+        return fail("Chaque palier doit avoir une quantité et un prix (nombres entiers).");
       }
       tiers.push({ minQty, unitPrice });
     }
@@ -118,14 +125,10 @@ export function parseProductInput(raw: unknown): ParseResult {
 
     const size = l.size;
     const price = l.price;
-    if (!isInt(size) || size < 2)
-      return fail("La taille du lot doit être d’au moins 2 pièces.");
-    if (!isInt(price) || price < 100)
-      return fail("Entrez le prix du lot en FCFA (nombre entier).");
+    if (!isInt(size) || size < 2) return fail("La taille du lot doit être d’au moins 2 pièces.");
+    if (!isInt(price) || price < 100) return fail("Entrez le prix du lot en FCFA (nombre entier).");
     if (price >= retailPrice * size) {
-      return fail(
-        "Le prix du lot doit être inférieur au prix détail multiplié par la taille du lot.",
-      );
+      return fail("Le prix du lot doit être inférieur au prix détail multiplié par la taille du lot.");
     }
 
     const colorMode = l.colorMode === "FIXED" ? "FIXED" : "FREE";
@@ -134,37 +137,24 @@ export function parseProductInput(raw: unknown): ParseResult {
     if (colorMode === "FIXED") {
       const rawAssortment = l.assortment;
       if (!Array.isArray(rawAssortment) || rawAssortment.length === 0) {
-        return fail(
-          "Composez le lot : indiquez combien de pièces de chaque couleur.",
-        );
+        return fail("Composez le lot : indiquez combien de pièces de chaque couleur.");
       }
       const allowed = new Set(colors.map((c) => c.colorId));
       for (const a of rawAssortment) {
         const item = (a ?? {}) as Record<string, unknown>;
         const colorId = item.colorId;
         const quantity = item.quantity;
-        if (
-          !isStr(colorId) ||
-          !allowed.has(colorId) ||
-          !isInt(quantity) ||
-          quantity < 1
-        ) {
-          return fail(
-            "La composition du lot contient une couleur ou une quantité invalide.",
-          );
+        if (!isStr(colorId) || !allowed.has(colorId) || !isInt(quantity) || quantity < 1) {
+          return fail("La composition du lot contient une couleur ou une quantité invalide.");
         }
         assortment.push({ colorId, quantity });
       }
-      if (
-        new Set(assortment.map((a) => a.colorId)).size !== assortment.length
-      ) {
+      if (new Set(assortment.map((a) => a.colorId)).size !== assortment.length) {
         return fail("Une couleur apparaît deux fois dans le lot.");
       }
       const total = assortment.reduce((sum, a) => sum + a.quantity, 0);
       if (total !== size) {
-        return fail(
-          `La composition fait ${total} pièces, mais le lot en contient ${size}.`,
-        );
+        return fail(`La composition fait ${total} pièces, mais le lot en contient ${size}.`);
       }
     }
 
@@ -180,6 +170,7 @@ export function parseProductInput(raw: unknown): ParseResult {
       retailPrice,
       weightGrams,
       active,
+      images,
       colors,
       pricingMode: mode,
       tiers,

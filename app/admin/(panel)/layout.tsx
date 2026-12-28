@@ -4,6 +4,9 @@ import Image from "next/image";
 import { requireAdmin } from "@/lib/session";
 import { logout } from "@/app/admin/actions";
 import AdminNav from "@/components/admin/AdminNav";
+
+export const instant = false;
+
 export default function PanelLayout({
   children,
 }: {
@@ -27,6 +30,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
           alt="Mira Boutique"
           width={565}
           height={220}
+          priority
           className="mb-4 h-16 w-auto self-start"
         />
         <AdminNav />

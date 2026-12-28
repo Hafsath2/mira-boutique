@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { resizeImage } from "@/lib/resize-image";
 import { createProductWithPricing } from "@/app/admin/(panel)/produits/create-action";
 import { priceLine, type PricingRules } from "@/lib/pricing";
 import { formatPrice } from "@/lib/site";
@@ -15,6 +17,8 @@ const field = "min-h-12 w-full rounded-lg border-2 border-[#111111] bg-white px-
 const label = "flex flex-col gap-1 font-medium";
 const small = "min-h-11 w-32 rounded-lg border-2 border-[#111111] bg-white px-3";
 const card = "flex flex-col gap-4 rounded-xl border border-[#EAD3DF] bg-white p-4";
+
+const MAX_PHOTOS = 8;
 
 const toNum = (s: string): number | null => (/^\d+$/.test(s.trim()) ? Number(s.trim()) : null);
 
@@ -34,6 +38,10 @@ export default function ProductForm({
   const [retailPrice, setRetailPrice] = useState("");
   const [weight, setWeight] = useState("");
   const [active, setActive] = useState(true);
+
+  const [photos, setPhotos] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
 
   const [selected, setSelected] = useState<{ colorId: string; stock: string }[]>([]);
 
@@ -63,6 +71,51 @@ export default function ProductForm({
 
   function setTier(index: number, patch: Partial<{ minQty: string; unitPrice: string }>) {
     setTiers((prev) => prev.map((t, i) => (i === index ? { ...t, ...patch } : t)));
+  }
+
+  async function onPickFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = "";
+    if (files.length === 0) return;
+    if (photos.length + files.length > MAX_PHOTOS) {
+      setPhotoError(`Maximum ${MAX_PHOTOS} photos par produit.`);
+      return;
+    }
+
+    setPhotoError(null);
+    setUploading(true);
+    for (const file of files) {
+      try {
+        const small = await resizeImage(file);
+        const body = new FormData();
+        body.append("file", small);
+        const res = await fetch("/api/admin/upload", { method: "POST", body });
+        const data = (await res.json().catch(() => ({}))) as { url?: string; error?: string };
+        if (!res.ok || !data.url) {
+          setPhotoError(data.error ?? "Envoi de la photo impossible.");
+          continue;
+        }
+        const url = data.url;
+        setPhotos((prev) => [...prev, url]);
+      } catch (err) {
+        setPhotoError(err instanceof Error ? err.message : "Envoi de la photo impossible.");
+      }
+    }
+    setUploading(false);
+  }
+
+  function movePhoto(index: number, delta: -1 | 1) {
+    setPhotos((prev) => {
+      const target = index + delta;
+      if (target < 0 || target >= prev.length) return prev;
+      const next = [...prev];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  }
+
+  function removePhoto(index: number) {
+    setPhotos((prev) => prev.filter((_, i) => i !== index));
   }
 
   // Règles de prix servant à l'aperçu (null tant que la saisie est incomplète).
@@ -109,6 +162,7 @@ export default function ProductForm({
       retailPrice: toNum(retailPrice),
       weightGrams: weight.trim() === "" ? null : toNum(weight),
       active,
+      images: photos,
       colors: selected.map((s) => ({ colorId: s.colorId, stock: toNum(s.stock) })),
       pricingMode: mode,
       tiers:
@@ -187,6 +241,78 @@ export default function ProductForm({
         Description
         <textarea value={description} onChange={(e) => setDescription(e.target.value)} required rows={4} className="w-full rounded-lg border-2 border-[#111111] p-3" />
       </label>
+
+      <section className={card}>
+        <h2 className="text-lg font-semibold">Photos</h2>
+        <p className="text-sm">
+          La première photo est la photo principale. Les photos sont réduites automatiquement avant l’envoi
+          (JPEG, PNG ou WebP, {MAX_PHOTOS} au maximum).
+        </p>
+        <label className="inline-flex min-h-12 w-fit cursor-pointer items-center rounded-full border-2 border-[#111111] px-6 font-semibold focus-within:outline focus-within:outline-2 focus-within:outline-offset-2">
+          {uploading ? "Envoi en cours…" : "Ajouter des photos"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            disabled={uploading || photos.length >= MAX_PHOTOS}
+            onChange={onPickFiles}
+            className="sr-only"
+          />
+        </label>
+
+        {photos.length > 0 && (
+          <ul className="flex flex-wrap gap-4">
+            {photos.map((url, i) => (
+              <li key={url} className="flex w-28 flex-col gap-2">
+                <div className="relative">
+                  <Image
+                    src={url}
+                    alt={`Photo ${i + 1} du produit`}
+                    width={112}
+                    height={112}
+                    unoptimized
+                    className="size-28 rounded-lg border border-[#EAD3DF] object-cover"
+                  />
+                  {i === 0 && (
+                    <span className="absolute left-1 top-1 rounded-full bg-[#D6006F] px-2 text-xs font-semibold text-white">
+                      Principale
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-center justify-between">
+                  <button
+                    type="button"
+                    disabled={i === 0}
+                    onClick={() => movePhoto(i, -1)}
+                    aria-label={`Déplacer la photo ${i + 1} vers la gauche`}
+                    className="size-9 rounded-lg border-2 border-[#111111] font-bold disabled:opacity-30"
+                  >
+                    ‹
+                  </button>
+                  <button type="button" onClick={() => removePhoto(i)} className="text-sm font-semibold underline">
+                    Retirer
+                  </button>
+                  <button
+                    type="button"
+                    disabled={i === photos.length - 1}
+                    onClick={() => movePhoto(i, 1)}
+                    aria-label={`Déplacer la photo ${i + 1} vers la droite`}
+                    className="size-9 rounded-lg border-2 border-[#111111] font-bold disabled:opacity-30"
+                  >
+                    ›
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {photoError && (
+          <p role="alert" className="rounded-lg bg-[#FFE3F1] p-3 text-sm font-medium">
+            {photoError}
+          </p>
+        )}
+      </section>
 
       <section className={card}>
         <h2 className="text-lg font-semibold">Couleurs et stock</h2>
@@ -409,7 +535,7 @@ export default function ProductForm({
 
       <button
         type="submit"
-        disabled={busy}
+        disabled={busy || uploading}
         className="min-h-12 self-start rounded-full bg-[#D6006F] px-8 py-3 font-semibold text-white disabled:opacity-40"
       >
         {busy ? "Enregistrement…" : "Créer le produit"}

@@ -66,3 +66,15 @@ export const requireAdmin = cache(async () => {
   if (!user || user.role !== "ADMIN") redirect("/admin/login");
   return user;
 });
+
+// Version qui ne redirige pas : pour les routes d'API, qui répondent 401 au lieu de rediriger.
+export const getAdminOrNull = cache(async () => {
+  const userId = await readSession();
+  if (!userId) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, email: true, role: true },
+  });
+  return user && user.role === "ADMIN" ? user : null;
+});
