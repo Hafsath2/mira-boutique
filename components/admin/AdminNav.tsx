@@ -7,6 +7,7 @@ const items = [
   { href: "/admin", label: "Tableau de bord", exact: true },
   { href: "/admin/produits", label: "Produits", exact: false },
   { href: "/admin/categories", label: "Catégories", exact: false },
+  { href: "/admin/couleurs", label: "Couleurs", exact: false },
 ];
 const soon = ["Commandes", "Échéances", "Livraison"];
 
@@ -16,9 +17,7 @@ export default function AdminNav() {
   return (
     <nav className="flex flex-col gap-1">
       {items.map((i) => {
-        const active = i.exact
-          ? pathname === i.href
-          : pathname.startsWith(i.href);
+        const active = i.exact ? pathname === i.href : pathname.startsWith(i.href);
         return (
           <Link
             key={i.href}

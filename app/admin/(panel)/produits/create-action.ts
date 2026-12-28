@@ -1,6 +1,5 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { updateTag } from "next/cache";
 import { prisma } from "@/src/lib/prisma";
 import { requireAdmin } from "@/lib/session";
